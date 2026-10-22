@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Horloge Parisine - Île-de-France Mobilités</title>
+  
+  <style>
+    /* ==========================================
+       1. CHARGEMENT DE LA POLICE PARISINE REGULAR
+       ========================================== */
+    
+    /* Priorité 1 : Fichiers locaux déposés dans la racine du dépôt GitHub */
+    @font-face {
+      font-family: 'Parisine-Regular';
+      src: url('./Parisine-Regular.woff2') format('woff2'),
+           url('./Parisine-Regular.otf') format('opentype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Priorité 2 : Fallback CDN si le fichier local n'est pas présent */
+    @font-face {
+      font-family: 'Parisine-Fallback';
+      src: local('ParisineRegular'), 
+           local('Parisine Regular'), 
+           local('Parisine'), 
+           url('https://cdn.jsdelivr.net/gh/charly-rail/RATP-fonts/Parisine-Regular.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* ==========================================
+       2. VARIABLES ET STYLES DE BASE
+       ========================================== */
+    :root {
+      --ratp-yellow: #fec107;      /* Jaune d'information lumineux */
+      --ratp-yellow-off: #4c3a02;  /* Couleur du LED éteint */
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      /* Fond 100% transparent */
+      background: transparent !important;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      /* Chaîne de fallback pour la police */
+      font-family: 'Parisine-Regular', 'Parisine-Fallback', 'Trebuchet MS', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ==========================================
+       3. CONTENEUR ET TYPOGRAPHIE
+       ========================================== */
+    .clock-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ratp-yellow);
+      /* Taille responsive fluide s'adaptant à l'écran */
+      font-size: clamp(3rem, 25vw, 22vh);
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      user-select: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Ajustement précis des chiffres */
+    .time-part {
+      display: inline-block;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Deux points clignotants */
+    .colon {
+      color: var(--ratp-yellow);
+      margin: 0 0.02em;
+      position: relative;
+      /* Ajustement de l'alignement vertical spécifique à la typographie Parisine */
+      top: -0.05em;
+      transition: color 0.08s linear;
+    }
+
+    /* État "éteint" du clignotement */
+    .colon.dim {
+      color: var(--ratp-yellow-off);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Structure d'affichage de l'horloge -->
+  <div class="clock-container" aria-label="Horloge en temps réel">
+    <span id="hours" class="time-part">00</span>
+    <span id="colon" class="colon" aria-hidden="true">:</span>
+    <span id="minutes" class="time-part">00</span>
+  </div>
+
+  <script>
+    // Récupération des éléments du DOM
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const colonEl = document.getElementById('colon');
+
+    let isColonVisible = true;
+
+    /**
+     * Met à jour les heures et minutes actuelles.
+     */
+    function updateTime() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+
+      hoursEl.textContent = hours;
+      minutesEl.textContent = minutes;
+    }
+
+    /**
+     * Gère le clignotement des deux points et rafraîchit l'heure.
+     * Fréquence : exactement 1 seconde (1000 ms).
+     */
+    function tick() {
+      // 1. Mettre à jour l'heure exacte à chaque seconde
+      updateTime();
+
+      // 2. Basculer l'état visuel des deux points (Jaune <-> Éteint)
+      isColonVisible = !isColonVisible;
+      if (isColonVisible) {
+        colonEl.classList.remove('dim');
+      } else {
+        colonEl.classList.add('dim');
+      }
+    }
+
+    // Initialisation immédiate au chargement de la page
+    updateTime();
+
+    // Lancement de l'intervalle réglé exactement sur 1000ms (1 seconde)
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
