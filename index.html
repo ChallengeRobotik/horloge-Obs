@@ -90,20 +90,19 @@
   </div>
 
   <script>
-    const FIREBASE_URL = "https://aaaa-e194a-default-rtdb.europe-west1.firebasedatabase.app/countdown.json";
+    const FIREBASE_URL = "https://aaaaaaa-75d28-default-rtdb.europe-west1.firebasedatabase.app/countdown.json";
 
     const leftEl = document.getElementById('left-part');
     const rightEl = document.getElementById('right-part');
     const colonEl = document.getElementById('colon');
 
     let isColonVisible = true;
-    let showCountdown = false; // Bascule toutes les 10 secondes
-    let targetTimestamp = null; // Timestamp de fin récupéré depuis Firebase
+    let showCountdown = false;
+    let targetTimestamp = null;
 
-    // Récupère l'état du compte à rebours depuis Firebase
     async function fetchCountdownState() {
       try {
-        const response = await fetch(FIREBASE_URL);
+        const response = await fetch(FIREBASE_URL, { cache: 'no-store' });
         if (response.ok) {
           const data = await response.json();
           if (data && data.endTime) {
@@ -117,11 +116,9 @@
       }
     }
 
-    // Calcule et affiche l'heure ou le temps restant
     function updateDisplay() {
       const now = Date.now();
 
-      // Si on est en mode compte à rebours ET qu'un compte à rebours est actif
       if (showCountdown && targetTimestamp && targetTimestamp > now) {
         const diffMs = targetTimestamp - now;
         const totalSeconds = Math.floor(diffMs / 1000);
@@ -129,7 +126,6 @@
         const minutes = Math.floor((totalSeconds % 3600) / 60);
         const seconds = totalSeconds % 60;
 
-        // S'il reste plus d'une heure, on affiche HH:MM, sinon MM:SS
         if (hours > 0) {
           leftEl.textContent = String(hours).padStart(2, '0');
           rightEl.textContent = String(minutes).padStart(2, '0');
@@ -138,14 +134,12 @@
           rightEl.textContent = String(seconds).padStart(2, '0');
         }
       } else {
-        // Affichage de l'heure normale
         const date = new Date(now);
         leftEl.textContent = String(date.getHours()).padStart(2, '0');
         rightEl.textContent = String(date.getMinutes()).padStart(2, '0');
       }
     }
 
-    // Boucle principale (1 seconde)
     function tick() {
       updateDisplay();
 
@@ -157,7 +151,6 @@
       }
     }
 
-    // Bascule entre l'heure normale et le compte à rebours toutes les 10 secondes
     setInterval(() => {
       if (targetTimestamp && targetTimestamp > Date.now()) {
         showCountdown = !showCountdown;
@@ -167,11 +160,9 @@
       }
     }, 10000);
 
-    // Synchronisation régulière avec Firebase (toutes les 3 secondes)
     fetchCountdownState();
     setInterval(fetchCountdownState, 3000);
 
-    // Démarrage de l'horloge
     updateDisplay();
     setInterval(tick, 1000);
   </script>
