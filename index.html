@@ -92,6 +92,9 @@
   <script>
     const FIREBASE_URL = "https://aaaaaaa-75d28-default-rtdb.europe-west1.firebasedatabase.app/countdown.json";
 
+    const CLOCK_DURATION_MS = 5000;     // 5s sur l'heure actuelle
+    const COUNTDOWN_DURATION_MS = 10000; // 10s sur le temps restant
+
     const leftEl = document.getElementById('left-part');
     const rightEl = document.getElementById('right-part');
     const colonEl = document.getElementById('colon');
@@ -99,16 +102,51 @@
     let isColonVisible = true;
     let showCountdown = false;
     let targetTimestamp = null;
+    let cycleTimeoutId = null;
+
+    function scheduleNextSwitch() {
+      clearTimeout(cycleTimeoutId);
+
+      // Si aucun compte à rebours n'est actif, on reste sur l'heure
+      if (!targetTimestamp || targetTimestamp <= Date.now()) {
+        showCountdown = false;
+        updateDisplay();
+        return;
+      }
+
+      const nextDelay = showCountdown ? COUNTDOWN_DURATION_MS : CLOCK_DURATION_MS;
+
+      cycleTimeoutId = setTimeout(() => {
+        if (targetTimestamp && targetTimestamp > Date.now()) {
+          showCountdown = !showCountdown;
+        } else {
+          showCountdown = false;
+        }
+        updateDisplay();
+        scheduleNextSwitch();
+      }, nextDelay);
+    }
 
     async function fetchCountdownState() {
       try {
         const response = await fetch(FIREBASE_URL, { cache: 'no-store' });
         if (response.ok) {
           const data = await response.json();
-          if (data && data.endTime) {
-            targetTimestamp = data.endTime;
-          } else {
-            targetTimestamp = null;
+          const newTarget = (data && data.endTime) ? data.endTime : null;
+          const wasInactive = !targetTimestamp || targetTimestamp <= Date.now();
+          const isNowActive = newTarget && newTarget > Date.now();
+
+          targetTimestamp = newTarget;
+
+          // Démarre le cycle dès qu'un compte à rebours devient actif
+          if (wasInactive && isNowActive) {
+            showCountdown = true;
+            updateDisplay();
+            scheduleNextSwitch();
+          } else if (!isNowActive && showCountdown) {
+            showCountdown = false;
+            clearTimeout(cycleTimeoutId);
+            updateDisplay();
           }
         }
       } catch (error) {
@@ -150,15 +188,6 @@
         colonEl.classList.add('dim');
       }
     }
-
-    setInterval(() => {
-      if (targetTimestamp && targetTimestamp > Date.now()) {
-        showCountdown = !showCountdown;
-        updateDisplay();
-      } else {
-        showCountdown = false;
-      }
-    }, 10000);
 
     fetchCountdownState();
     setInterval(fetchCountdownState, 3000);
