@@ -3,14 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Horloge Parisine - Île-de-France Mobilités</title>
+  <title>Horloge Parisine & Compte à rebours - Île-de-France Mobilités</title>
   
   <style>
-    /* ==========================================
-       1. CHARGEMENT DE LA POLICE PARISINE REGULAR
-       ========================================== */
-    
-    /* Priorité 1 : Fichiers locaux déposés dans la racine du dépôt GitHub */
     @font-face {
       font-family: 'Parisine-Regular';
       src: url('./Parisine-Regular.woff2') format('woff2'),
@@ -20,7 +15,6 @@
       font-display: swap;
     }
 
-    /* Priorité 2 : Fallback CDN si le fichier local n'est pas présent */
     @font-face {
       font-family: 'Parisine-Fallback';
       src: local('ParisineRegular'), 
@@ -32,12 +26,9 @@
       font-display: swap;
     }
 
-    /* ==========================================
-       2. VARIABLES ET STYLES DE BASE
-       ========================================== */
     :root {
-      --ratp-yellow: #fec107;      /* Jaune d'information lumineux */
-      --ratp-yellow-off: #4c3a02;  /* Couleur du LED éteint */
+      --ratp-yellow: #fec107;
+      --ratp-yellow-off: #4c3a02;
     }
 
     * {
@@ -49,27 +40,21 @@
       padding: 0;
       width: 100vw;
       height: 100vh;
-      /* Fond 100% transparent */
       background: transparent !important;
       overflow: hidden;
       display: flex;
       justify-content: center;
       align-items: center;
-      /* Chaîne de fallback pour la police */
       font-family: 'Parisine-Regular', 'Parisine-Fallback', 'Trebuchet MS', Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
 
-    /* ==========================================
-       3. CONTENEUR ET TYPOGRAPHIE
-       ========================================== */
     .clock-container {
       display: flex;
       align-items: center;
       justify-content: center;
       color: var(--ratp-yellow);
-      /* Taille responsive fluide s'adaptant à l'écran */
       font-size: clamp(3rem, 25vw, 22vh);
       font-weight: 400;
       line-height: 1;
@@ -78,23 +63,19 @@
       text-rendering: optimizeLegibility;
     }
 
-    /* Ajustement précis des chiffres */
     .time-part {
       display: inline-block;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Deux points clignotants */
     .colon {
       color: var(--ratp-yellow);
       margin: 0 0.02em;
       position: relative;
-      /* Ajustement de l'alignement vertical spécifique à la typographie Parisine */
       top: -0.05em;
       transition: color 0.08s linear;
     }
 
-    /* État "éteint" du clignotement */
     .colon.dim {
       color: var(--ratp-yellow-off);
     }
@@ -102,42 +83,72 @@
 </head>
 <body>
 
-  <!-- Structure d'affichage de l'horloge -->
-  <div class="clock-container" aria-label="Horloge en temps réel">
-    <span id="hours" class="time-part">00</span>
+  <div class="clock-container" aria-label="Horloge et compte à rebours">
+    <span id="left-part" class="time-part">00</span>
     <span id="colon" class="colon" aria-hidden="true">:</span>
-    <span id="minutes" class="time-part">00</span>
+    <span id="right-part" class="time-part">00</span>
   </div>
 
   <script>
-    // Récupération des éléments du DOM
-    const hoursEl = document.getElementById('hours');
-    const minutesEl = document.getElementById('minutes');
+    const FIREBASE_URL = "https://aaaa-e194a-default-rtdb.europe-west1.firebasedatabase.app/countdown.json";
+
+    const leftEl = document.getElementById('left-part');
+    const rightEl = document.getElementById('right-part');
     const colonEl = document.getElementById('colon');
 
     let isColonVisible = true;
+    let showCountdown = false; // Bascule toutes les 10 secondes
+    let targetTimestamp = null; // Timestamp de fin récupéré depuis Firebase
 
-    /**
-     * Met à jour les heures et minutes actuelles.
-     */
-    function updateTime() {
-      const now = new Date();
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-
-      hoursEl.textContent = hours;
-      minutesEl.textContent = minutes;
+    // Récupère l'état du compte à rebours depuis Firebase
+    async function fetchCountdownState() {
+      try {
+        const response = await fetch(FIREBASE_URL);
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.endTime) {
+            targetTimestamp = data.endTime;
+          } else {
+            targetTimestamp = null;
+          }
+        }
+      } catch (error) {
+        console.error("Erreur de synchronisation Firebase :", error);
+      }
     }
 
-    /**
-     * Gère le clignotement des deux points et rafraîchit l'heure.
-     * Fréquence : exactement 1 seconde (1000 ms).
-     */
-    function tick() {
-      // 1. Mettre à jour l'heure exacte à chaque seconde
-      updateTime();
+    // Calcule et affiche l'heure ou le temps restant
+    function updateDisplay() {
+      const now = Date.now();
 
-      // 2. Basculer l'état visuel des deux points (Jaune <-> Éteint)
+      // Si on est en mode compte à rebours ET qu'un compte à rebours est actif
+      if (showCountdown && targetTimestamp && targetTimestamp > now) {
+        const diffMs = targetTimestamp - now;
+        const totalSeconds = Math.floor(diffMs / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        // S'il reste plus d'une heure, on affiche HH:MM, sinon MM:SS
+        if (hours > 0) {
+          leftEl.textContent = String(hours).padStart(2, '0');
+          rightEl.textContent = String(minutes).padStart(2, '0');
+        } else {
+          leftEl.textContent = String(minutes).padStart(2, '0');
+          rightEl.textContent = String(seconds).padStart(2, '0');
+        }
+      } else {
+        // Affichage de l'heure normale
+        const date = new Date(now);
+        leftEl.textContent = String(date.getHours()).padStart(2, '0');
+        rightEl.textContent = String(date.getMinutes()).padStart(2, '0');
+      }
+    }
+
+    // Boucle principale (1 seconde)
+    function tick() {
+      updateDisplay();
+
       isColonVisible = !isColonVisible;
       if (isColonVisible) {
         colonEl.classList.remove('dim');
@@ -146,10 +157,22 @@
       }
     }
 
-    // Initialisation immédiate au chargement de la page
-    updateTime();
+    // Bascule entre l'heure normale et le compte à rebours toutes les 10 secondes
+    setInterval(() => {
+      if (targetTimestamp && targetTimestamp > Date.now()) {
+        showCountdown = !showCountdown;
+        updateDisplay();
+      } else {
+        showCountdown = false;
+      }
+    }, 10000);
 
-    // Lancement de l'intervalle réglé exactement sur 1000ms (1 seconde)
+    // Synchronisation régulière avec Firebase (toutes les 3 secondes)
+    fetchCountdownState();
+    setInterval(fetchCountdownState, 3000);
+
+    // Démarrage de l'horloge
+    updateDisplay();
     setInterval(tick, 1000);
   </script>
 </body>
