@@ -59,6 +59,7 @@
       font-size: 0.9rem;
       color: var(--text-muted);
       margin-bottom: 25px;
+      min-height: 1.2em;
     }
 
     .btn-group {
@@ -133,58 +134,80 @@
     
     const previewEl = document.getElementById('live-preview');
     const statusEl = document.getElementById('status-text');
+    
     let currentEndTime = null;
+    let isSaving = false; // Verrou pour empêcher l'écrasement pendant une sauvegarde
 
     // Lire l'état actuel sur Firebase
     async function syncFromFirebase() {
+      if (isSaving) return; // On ignore la lecture si un envoi est en cours
       try {
-        const res = await fetch(FIREBASE_URL);
+        const res = await fetch(FIREBASE_URL, { cache: 'no-store' });
+        if (!res.ok) {
+          statusEl.textContent = "Erreur lecture Firebase (Code " + res.status + ")";
+          return;
+        }
         const data = await res.json();
-        currentEndTime = (data && data.endTime) ? data.endTime : null;
-        statusEl.textContent = "Synchronisé avec l'afficheur";
+        if (!isSaving) {
+          currentEndTime = (data && data.endTime) ? data.endTime : null;
+          statusEl.textContent = "Synchronisé avec l'afficheur";
+          updatePreview();
+        }
       } catch (e) {
-        statusEl.textContent = "Erreur de connexion Firebase";
+        statusEl.textContent = "Erreur réseau Firebase";
       }
     }
 
     // Envoyer le nouvel état sur Firebase
     async function saveToFirebase(endTime) {
-      statusEl.textContent = "Mise à jour...";
+      isSaving = true;
+      currentEndTime = endTime;
+      updatePreview();
+      statusEl.textContent = "Enregistrement sur Firebase...";
+
       try {
-        await fetch(FIREBASE_URL, {
+        const res = await fetch(FIREBASE_URL, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ endTime: endTime })
         });
-        currentEndTime = endTime;
-        statusEl.textContent = "Mis à jour avec succès";
-        updatePreview();
+
+        if (!res.ok) {
+          throw new Error("Refusé par Firebase (" + res.status + "). Vérifiez les règles .write !");
+        }
+
+        statusEl.textContent = "Enregistré et synchronisé";
       } catch (e) {
-        statusEl.textContent = "Erreur lors de l'envoi";
+        statusEl.textContent = e.message;
+        statusEl.style.color = "#ff5252";
+      } finally {
+        // On relâche le verrou après 1 seconde pour laisser Firebase se stabiliser
+        setTimeout(() => {
+          isSaving = false;
+        }, 1000);
       }
     }
 
-    // Démarrer 24h à partir de maintenant
     function start24h() {
+      statusEl.style.color = "var(--text-muted)";
       const twentyFourHoursMs = 24 * 60 * 60 * 1000;
       saveToFirebase(Date.now() + twentyFourHoursMs);
     }
 
-    // Ajouter ou retirer du temps
     function adjustTime(deltaMs) {
       if (!currentEndTime || currentEndTime < Date.now()) {
         alert("Aucun compte à rebours actif à modifier.");
         return;
       }
+      statusEl.style.color = "var(--text-muted)";
       saveToFirebase(currentEndTime + deltaMs);
     }
 
-    // Arrêter le compte à rebours
     function stopCountdown() {
+      statusEl.style.color = "var(--text-muted)";
       saveToFirebase(null);
     }
 
-    // Mettre à jour l'aperçu en direct sur le panneau admin
     function updatePreview() {
       if (!currentEndTime || currentEndTime <= Date.now()) {
         previewEl.textContent = "INACTIF";
